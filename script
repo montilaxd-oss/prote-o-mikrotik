@@ -1,0 +1,65 @@
+/ip firewall filter
+
+# ==========================
+# BASE
+# ==========================
+add chain=input action=accept connection-state=established,related comment="ESTABLISHED"
+add chain=input action=drop connection-state=invalid comment="DROP INVALID"
+
+# ==========================
+# LOOPBACK
+# ==========================
+add chain=input action=accept dst-address=127.0.0.1 comment="LOOPBACK"
+
+# ==========================
+# ACESSO INTERNO (SEU CGNAT)
+# ==========================
+add chain=input action=accept src-address=100.64.10.0/24 comment="ACESSO CLIENTES"
+
+# ==========================
+# ICMP CONTROLADO
+# ==========================
+add chain=input action=accept protocol=icmp limit=50,5 comment="ICMP LIMIT"
+add chain=input action=drop protocol=icmp comment="DROP ICMP FLOOD"
+
+# ==========================
+# ANTI BOGON / SPOOF WAN
+# ==========================
+add chain=input action=drop in-interface=VLAN_504_LINKPRINCIPAL src-address=10.0.0.0/8 comment="BOGON 10"
+add chain=input action=drop in-interface=VLAN_504_LINKPRINCIPAL src-address=172.16.0.0/12 comment="BOGON 172"
+add chain=input action=drop in-interface=VLAN_504_LINKPRINCIPAL src-address=192.168.0.0/16 comment="BOGON 192"
+add chain=input action=drop in-interface=VLAN_504_LINKPRINCIPAL src-address=100.64.0.0/10 comment="BOGON CGNAT"
+add chain=input action=drop in-interface=VLAN_504_LINKPRINCIPAL src-address=127.0.0.0/8 comment="BOGON LOOPBACK"
+add chain=input action=drop in-interface=VLAN_504_LINKPRINCIPAL src-address=169.254.0.0/16 comment="BOGON LINKLOCAL"
+
+# ==========================
+# PORT SCAN DETECT
+# ==========================
+add chain=input action=add-src-to-address-list protocol=tcp psd=21,3s,3,1 address-list=port_scanners address-list-timeout=1d comment="DETECT SCAN"
+add chain=input action=drop src-address-list=port_scanners comment="DROP SCANNERS"
+
+# ==========================
+# SYN FLOOD
+# ==========================
+add chain=input action=drop protocol=tcp tcp-flags=syn connection-limit=30,32 comment="ANTI SYN"
+
+# ==========================
+# DNS PROTECTION (ROTEADOR)
+# ==========================
+add chain=input action=drop protocol=udp dst-port=53 in-interface=VLAN_504_LINKPRINCIPAL comment="DROP DNS UDP WAN"
+add chain=input action=drop protocol=tcp dst-port=53 in-interface=VLAN_504_LINKPRINCIPAL comment="DROP DNS TCP WAN"
+
+# ==========================
+# WINBOX (SOMENTE SUA REDE)
+# ==========================
+add chain=input action=accept protocol=tcp dst-port=8291 src-address=100.64.10.0/24 comment="WINBOX LOCAL"
+
+# ==========================
+# SSH (SE USAR)
+# ==========================
+add chain=input action=accept protocol=tcp dst-port=22 src-address=100.64.10.0/24 comment="SSH LOCAL"
+
+# ==========================
+# DROP FINAL
+# ==========================
+add chain=input action=drop comment="DROP FINAL"
